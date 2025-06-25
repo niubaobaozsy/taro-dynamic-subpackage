@@ -3,7 +3,7 @@
 使用方式
 ```JSON
       [
-        require('@tencent/taro-dynamic-subpackage'),
+        '@tencent/taro-dynamic-subpackage',
         {
           dynamicModules: [
             {
