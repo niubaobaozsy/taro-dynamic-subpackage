@@ -1,7 +1,7 @@
 # Taro 支持组件/npm包按需导入，动态放置分包
 
 使用方式
-``` JSON
+```JSON
       [
         require('@tencent/taro-dynamic-subpackage'),
         {
