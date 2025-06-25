@@ -13,13 +13,6 @@ class TransformBeforeCompressionPlugin {
 
         const syncChunks = chunks.filter(c => c.isOnlyInitial() && ['vendors','common'].includes(c.name));
 
-        console.log('Sync chunks info:',
-          syncChunks.map(c => ({
-            name: c.name,
-            modules: Array.from(chunkGraph.getChunkModulesIterable(c)).map(m => m.resource)
-          }))
-        );
-
         chunks.forEach(chunk => {
           if (chunk.isOnlyInitial()) return;
 
