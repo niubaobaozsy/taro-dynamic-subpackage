@@ -40,6 +40,7 @@ const webpackLoadDynamicModuleTemplate = `
     .then(function () {
       return done({ type: 'loaded', target })
     }).catch(function () {
+      console.log('loadDynamicModule dynamicModulePath error', dynamicModulePath)
       return done({ type:'error', target })
     });
   };

@@ -1,6 +1,7 @@
 # Taro 支持组件/npm包按需导入，动态放置分包
 
 使用方式
+
 ```JSON
       [
         '@tencent/taro-dynamic-subpackage',
@@ -22,11 +23,13 @@
 ```
 
 组件分包使用：
+
 ```Vue
 const PayAuthBlock = defineAsyncComponent(import('@/components/common/player/vip/pay-auth-block.weapp.vue'));
 ```
 
 npm分包使用：
+
 ```js
 let txvContext: any;
 const getTxvContext = async () => {

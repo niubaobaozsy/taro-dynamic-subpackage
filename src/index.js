@@ -60,7 +60,7 @@ function initOpts(opts){
     return groups;
   }, {});
   cssCacheGroups['dynamic-common-css'] = {
-    name: `dynamic-common/style`,
+    name: dynamicStyleInApp.includes('dynamic-common') ? `dynamic-style/dynamic-common` : `dynamic-common/style`,
     chunks: 'async',
     test: (module) => {
       const isCss = module.type === 'css/mini-extract';
