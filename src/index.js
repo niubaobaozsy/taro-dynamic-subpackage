@@ -3,10 +3,28 @@ const { transformAppStylesheet } = require('./transform-app-stylesheet');
 const { TransformBeforeCompressionPlugin, PLUGIN_NAME} = require('./transform-before-compression-plugin');
 const {transformWebpackRuntime} = require('./transform-webpack-runtime');
 
+// 根据环境获取文件扩展名
+function getFileExtensions(env) {
+    if (env === 'tt') {
+        return {
+            style: '.ttss',
+            template: '.ttml',
+            config: '.json'
+        };
+    }
+    // 默认 weapp
+    return {
+        style: '.wxss',
+        template: '.wxml',
+        config: '.json'
+    };
+}
+
 // 默认配置
 const dynamicPackOptsDefaultOpt = {
     dynamicModuleJsDir: 'dynamic-common',
     dynamicModuleStyleCssFile: 'dynamic-style',
+    env: 'weapp', // 支持 weapp 和 tt
 };
 
 function initOpts(opts){
@@ -44,10 +62,9 @@ function initOpts(opts){
     priority: 15,
     reuseExistingChunk: true
   };
-
   const cssCacheGroups = dynamicModules.reduce((groups, module) => {
     groups[`${module.packageName}-css`] = {
-      name:  dynamicStyleInApp.includes(module.packageName) ? `dynamic-style/${module.packageName}` : `${module.packageName}/style`, // 输出路径：dynamic-vip/style.css
+      name:  dynamicStyleInApp?.includes(module.packageName) ? `dynamic-style/${module.packageName}` : `${module.packageName}/style`, // 输出路径：dynamic-vip/style.css
       chunks: 'async',
       test: (m) => {
         const isCss = m.type === 'css/mini-extract';
@@ -60,7 +77,7 @@ function initOpts(opts){
     return groups;
   }, {});
   cssCacheGroups['dynamic-common-css'] = {
-    name: dynamicStyleInApp.includes('dynamic-common') ? `dynamic-style/dynamic-common` : `dynamic-common/style`,
+    name: dynamicStyleInApp?.includes('dynamic-common') ? `dynamic-style/dynamic-common` : `dynamic-common/style`,
     chunks: 'async',
     test: (module) => {
       const isCss = module.type === 'css/mini-extract';
@@ -82,9 +99,12 @@ function initOpts(opts){
 
 module.exports = function(ctx, pluginOpts) {
     const finalOpts = {...dynamicPackOptsDefaultOpt, ...pluginOpts, ...initOpts(pluginOpts)};
-    const { dynamicModulesOpt, cssCacheGroups, dynamicStyleInApp } = finalOpts;
+    const { dynamicModulesOpt, cssCacheGroups, dynamicStyleInApp, env } = finalOpts;
+    const fileExtensions = getFileExtensions(env);
 
     ctx.modifyWebpackChain(({ chain }) => {
+        // const cacheGroupsMerge = env === 'tt' ? { ...dynamicModulesOpt } : { ...dynamicModulesOpt, ...cssCacheGroups };
+
         chain.optimization.set('moduleIds', 'deterministic').merge({
             splitChunks: {
                 cacheGroups: {
@@ -107,18 +127,20 @@ module.exports = function(ctx, pluginOpts) {
                         reuseExistingChunk: true,
                         enforce: true,
                     },
-                    ...dynamicModulesOpt,
-                    ...cssCacheGroups,
+                    // ...cacheGroupsMerge,
+                    ...dynamicModulesOpt, 
+                    ...cssCacheGroups
                 },
             },
         });
 
+        const appStylePattern = env === 'tt' ? /^app\.ttss$/ : /^app\.wxss$/;
         chain.plugin(PLUGIN_NAME).use(TransformBeforeCompressionPlugin, [{
-            test: /^(runtime\.js|app\.wxss)$/,
+            test: new RegExp(`^(runtime\\.js|app\\.${env === 'tt' ? 'ttss' : 'wxss'})$`),
             transform: (opt) => {
                 const { source, assetName, assets } = opt;
-                const transformOpts = {...finalOpts, assets};
-                if (/^app\.wxss$/.test(assetName)) {
+                const transformOpts = {...finalOpts, assets, suffix: fileExtensions.style};
+                if (appStylePattern.test(assetName)) {
                     return transformAppStylesheet(source.toString(), transformOpts);
                 }
                 if (/^runtime\.js$/.test(assetName)) {
@@ -132,27 +154,31 @@ module.exports = function(ctx, pluginOpts) {
     ctx.modifyBuildAssets(({ assets }) => {
       Object.keys(dynamicModulesOpt).forEach(moduleName => {
         const dynamicBasePath = `${moduleName}/index/index`;
-        if (!assets[`${dynamicBasePath}.js`]) {
-            assets[`${dynamicBasePath}.js`] = new RawSource("Page({});");
-        }
-        if (!assets[`${dynamicBasePath}.json`]) {
-            assets[`${dynamicBasePath}.json`] = new RawSource("{}");
-        }
-        if (!assets[`${dynamicBasePath}.wxml`]) {
-            assets[`${dynamicBasePath}.wxml`] = new RawSource("<view></view>");
-        }
-        if (!dynamicStyleInApp.includes(moduleName)) {
-          const stylePath = `${moduleName}/style.wxss`;
-          if (assets[stylePath]) {
-            const componentBase = `${moduleName}/sub-component/sub-component`;
-            assets[`${componentBase}.js`] = new RawSource(`Component({
-              options: {
-                styleIsolation: 'shared'
-              }
-            });`);
-            assets[`${componentBase}.json`] = new RawSource("{}");
-            assets[`${componentBase}.wxml`] = new RawSource("<block></block>");
-            assets[`${componentBase}.wxss`] = new RawSource("@import '../style.wxss';");
+        
+        // 只有在 weapp 环境下才生成空包文件
+        if (env === 'weapp') {
+          if (!assets[`${dynamicBasePath}.js`]) {
+              assets[`${dynamicBasePath}.js`] = new RawSource("Page({});");
+          }
+          if (!assets[`${dynamicBasePath}.json`]) {
+              assets[`${dynamicBasePath}.json`] = new RawSource("{}");
+          }
+          if (!assets[`${dynamicBasePath}${fileExtensions.template}`]) {
+              assets[`${dynamicBasePath}${fileExtensions.template}`] = new RawSource("<view></view>");
+          }
+          if (!dynamicStyleInApp.includes(moduleName)) {
+            const stylePath = `${moduleName}/style${fileExtensions.style}`;
+            if (assets[stylePath]) {
+              const componentBase = `${moduleName}/sub-component/sub-component`;
+              assets[`${componentBase}.js`] = new RawSource(`Component({
+                options: {
+                  styleIsolation: 'shared'
+                }
+              });`);
+              assets[`${componentBase}.json`] = new RawSource("{}");
+              assets[`${componentBase}${fileExtensions.template}`] = new RawSource("<block></block>");
+              assets[`${componentBase}${fileExtensions.style}`] = new RawSource(`@import '../style${fileExtensions.style}';`);
+            }
           }
         }
       });
@@ -163,10 +189,19 @@ module.exports = function(ctx, pluginOpts) {
       const curAppJSONContent = JSON.parse(curAppJSON.source());
       const { resolveAlias = {}, subPackages = [] } = curAppJSONContent;
 
-      const dynamicPackagesConfigs = Object.keys(dynamicModulesOpt).map(moduleName => ({
+      const dynamicPackagesConfigs = Object.keys(dynamicModulesOpt).map(moduleName => {
+        if (env === 'tt') {
+          return {
+            root: moduleName,
+            pages: [],
+            common: true  // 抖音小程序通用分包
+          };
+        }
+        return {
           root: moduleName,
           pages: ["index/index"]
-      }));
+        };
+      });
 
 
       const newResolveAlias = Object.keys(dynamicModulesOpt).reduce((acc, moduleName) => {
@@ -180,12 +215,12 @@ module.exports = function(ctx, pluginOpts) {
           resolveAlias: newResolveAlias,
       };
 
-      if (newAppJSONContent.preloadRule) {
+      if (newAppJSONContent.preloadRule && env === 'weapp') {
         Object.entries(newAppJSONContent.preloadRule).forEach(([pagePath, rule]) => {
           (rule.packages || []).reverse().forEach(pkgName => {
             if (pkgName.startsWith('dynamic-') && assets[`${pkgName}/sub-component/sub-component.js`] && !dynamicStyleInApp.includes(pkgName)) {
               const pageJsonPath = `${pagePath}.json`;
-              const pageWxmlPath = `${pagePath}.wxml`;
+              const pageTemplatePath = `${pagePath}${fileExtensions.template}`;
 
               // 处理页面JSON
               const pageJson = assets[pageJsonPath] ?
@@ -202,10 +237,10 @@ module.exports = function(ctx, pluginOpts) {
 
               assets[pageJsonPath] = new RawSource(JSON.stringify(pageJson, null, 2));
 
-              // 处理页面WXML
-              if (assets[pageWxmlPath]) {
-                const wxmlContent = assets[pageWxmlPath].source();
-                assets[pageWxmlPath] = new RawSource(`<${pkgName}></${pkgName}>\n${wxmlContent}`);
+              // 处理页面模板文件
+              if (assets[pageTemplatePath]) {
+                const templateContent = assets[pageTemplatePath].source();
+                assets[pageTemplatePath] = new RawSource(`<${pkgName}></${pkgName}>\n${templateContent}`);
               }
             }
           });

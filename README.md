@@ -18,6 +18,9 @@
           ],
           // 哪些分包样式需要放入主包
           dynamicStyleInApp: 'dynamic-thumbplayer',
+          // 环境配置，支持 'weapp'（微信小程序）和 'tt'（字节跳动小程序）
+          // 默认为 'weapp'
+          env: 'weapp',
         },
       ],
 ```

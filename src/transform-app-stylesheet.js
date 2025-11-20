@@ -1,13 +1,13 @@
 const transformAppStylesheet  = (code, opts) => {
-  const { dynamicModuleStyleCssFile, assets } = opts;
+  const { dynamicModuleStyleCssFile, assets, suffix } = opts;
 
-  const newWxssFiles = Object.keys(assets).filter(assetName => {
-    return new RegExp(`^${dynamicModuleStyleCssFile}/.*\\.wxss$`).test(assetName);
+  const newStyleFiles = Object.keys(assets).filter(assetName => {
+    return new RegExp(`^${dynamicModuleStyleCssFile}/.*\\${suffix}$`).test(assetName);
   });
 
-  if (newWxssFiles.length === 0) return code;
+  if (newStyleFiles.length === 0) return code;
 
-  const importStatements = newWxssFiles.map(file => {
+  const importStatements = newStyleFiles.map(file => {
     return `@import "./${file}";`;
   }).join('\n');
 

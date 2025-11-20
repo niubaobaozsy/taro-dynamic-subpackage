@@ -70,8 +70,11 @@ function replaceWebpackLoadScriptFn(assignmentExpressionNodePath, opts) {
 
 
   const loadDynamicModuleFnMapCode = (() => {
+  // 根据环境确定样式文件扩展名
+  const styleExtension = opts.env === 'tt' ? '.ttss' : '.wxss';
+  
   const jsCode = dynamicAssets
-    .filter(asset => !asset.endsWith('.wxss'))
+    .filter(asset => !asset.endsWith(styleExtension))
     .map((dynamicAsset) => {
       return `'/${dynamicAsset}':function (){ return require.async('${dynamicAsset}'); }`;
     });
