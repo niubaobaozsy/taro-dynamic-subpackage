@@ -1,7 +1,8 @@
 const { RawSource } = require('webpack-sources');
 const { transformAppStylesheet } = require('./transform-app-stylesheet');
 const { TransformBeforeCompressionPlugin, PLUGIN_NAME} = require('./transform-before-compression-plugin');
-const {transformWebpackRuntime} = require('./transform-webpack-runtime');
+const { AsyncInitialChunkMergePlugin } = require('./async-initlal-chunk-merge');
+const { transformWebpackRuntime } = require('./transform-webpack-runtime');
 
 // 根据环境获取文件扩展名
 function getFileExtensions(env) {
@@ -103,8 +104,6 @@ module.exports = function(ctx, pluginOpts) {
     const fileExtensions = getFileExtensions(env);
 
     ctx.modifyWebpackChain(({ chain }) => {
-        // const cacheGroupsMerge = env === 'tt' ? { ...dynamicModulesOpt } : { ...dynamicModulesOpt, ...cssCacheGroups };
-
         chain.optimization.set('moduleIds', 'deterministic').merge({
             splitChunks: {
                 cacheGroups: {
@@ -133,6 +132,9 @@ module.exports = function(ctx, pluginOpts) {
                 },
             },
         });
+
+        // 添加异步 chunk 和 initial chunk 合并插件
+        chain.plugin('AsyncInitialChunkMergePlugin').use(AsyncInitialChunkMergePlugin);
 
         const appStylePattern = env === 'tt' ? /^app\.ttss$/ : /^app\.wxss$/;
         chain.plugin(PLUGIN_NAME).use(TransformBeforeCompressionPlugin, [{
